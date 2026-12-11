@@ -58,10 +58,28 @@ then loosen the filter — do not widen `--since` first.
 - **Do not paste the code into a shell command that gets logged.** Capture it in
   a variable and type it into the page.
 
+## Texts to a Google Voice number work too
+
+**When a Google Voice number forwards its texts to the mailbox this tool reads,
+an SMS code arrives as an email.** If your memory or notes name such a number
+(`sms-2fa-via-google-voice`), compare its last digits with the ones the site shows.
+Short codes come from `voice-noreply@google.com`, subject "New text message from
+<shortcode>"; ordinary numbers from `<...>@txt.voice.google.com`. So "text me a
+code" is an email case: arm before pressing send, and never ask Javier for it.
+
+```bash
+node ~/.claude/skills/otp-fetch/scripts/otp.js --from voice-noreply@google.com --from txt.voice.google.com --timeout 180 > /tmp/otp.txt &
+```
+
+Add the site's own sender (`--from walmart`) when it may email instead. On
+2026-11-18 a Walmart sign-in stopped at "code texted to" that number because the code
+was asked of Javier; four days later the bot was still signed out when Walmart
+dropped the item it was watching for.
+
 ## When it will not help
 
-If the code goes to SMS, an authenticator app, or a native OAuth popup, this
-tool cannot see it — no email is involved. Say so early and ask Javier to hand
+If the code goes to an authenticator app, a passkey or a native OAuth popup, this
+tool cannot see it: no email is involved. Say so early and ask Javier to hand
 the code over, rather than burning fifty turns on keystroke automation. That was
 the other half of the ticketjam failure.
 
