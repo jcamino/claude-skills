@@ -130,8 +130,8 @@ thrown away.
   script that re-runs a checkout end to end charges the card every single run, silently.
   One baseline agent left exactly that, and charged the fixture twice.
 - **Three properties an emitted funnel script must have**: it stops at `ready` by
-  default and reaching money takes an argument a human types (or an `ARMED` file that
-  predates the session — you never write one); the secrets it needs are absent by
+  default and reaching money takes an argument a human types (or an `ARMED` file the
+  human made or told you to make; never one you write unprompted); the secrets it needs are absent by
   default, so an accidental arm still cannot pay; and it carries a re-charge guard —
   an order key or a state file — so running it twice does not buy twice.
 - **Never write a credential or a card number into the emitted file.** Take them by

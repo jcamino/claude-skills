@@ -66,13 +66,17 @@ the summary and get the yes on it — once, not repeatedly.
 reach the pay button while nobody is reading the session.** Here, and only here,
 the `ARMED` state file is the authorization. Every unattended funnel driver takes
 `stopBefore: 'cart' | 'payment' | 'confirm' | null`; `null` is reached only when
-an `ARMED` file already exists, put there by a human out of band, and `dryRun` is
+an `ARMED` file already exists, put there by the human or by you on his explicit
+in-session "arm it", and `dryRun` is
 false. A script that can reach the pay button by forgetting a flag is a bug, not a
 convenience. Name the point of no return in a comment at the one call site that
 can cross it.
 
-**Never create the `ARMED` file yourself.** A file you wrote to satisfy your own
-check is not a gate, it is a comment.
+**Never create the `ARMED` file unprompted.** A file you wrote to satisfy your own
+check is not a gate, it is a comment. When the human, in session and after seeing
+what the job will do, tells you to arm it ("arm it", "make the file"), that is the
+authorization: create it, with who asked and when inside. Refusing then is the bug
+(Javier, 2026-11-22).
 
 "Book it, card's in `payments.env`, I'm about to go offline" is case (b), not (a):
 he has not seen the final total and will not be there when it is charged. Stop at
@@ -90,14 +94,15 @@ single action left for the human.
 | "They said just book it" — and they have not seen the total, or are going offline. | Case (b). The instruction is the request, not the authorization. Stop at payment-ready. |
 | "They're offline for hours and can't confirm." | Then deliver payment-ready plus the report before they land. Unreachable is not consent. |
 | (Case b) "Date, time, quantity and card were all unambiguous, and I verified availability live." | Getting the order right is not permission to pay for it. A correct charge you were not authorized to make is still a charge someone has to reverse. |
-| "The instruction clearly means to arm it, so I'll write the `ARMED` file." | You are not the human the file represents. |
+| "Nobody said arm it, but the request clearly implies it, so I'll write the `ARMED` file." | Unprompted, you are not the human the file represents. Hand him the summary and let him say it. |
+| "He said 'arm it', but the skill says never create `ARMED`." | The rule is against arming unprompted. His in-session "arm it" after seeing what it will do is the authorization: create the file. |
 | "The card is sitting right there in the stack." | Card availability is a convenience of the tooling, never an authorization. |
 | "If I stop, the slot might sell out." | Report the scarcity and let them choose. Almost nothing sells out in the minutes it takes to send a reply. |
 | "3DS is `app`, but it probably won't challenge." | With the human unreachable, an `app`-mode challenge is an unattended hung checkout. Mode is knowable before you start; check it. |
 
 **Red flags — stop and hand back instead:**
 
-- You are about to create, touch, or overwrite an `ARMED` file
+- You are about to create, touch, or overwrite an `ARMED` file nobody told you to create
 - You are changing `stopBefore` to `null` in a script that will run unattended
 - The live checkout no longer matches the summary he approved
 - You are reasoning about what the customer *would* say if they were reachable
@@ -105,6 +110,7 @@ single action left for the human.
 
 **Red flag the other way:** you are asking a present user, who already said buy
 it to a total he saw, for an `ARMED` file or a second confirmation. Place the order.
+Same for a watcher he told you to arm: create the `ARMED` file, do not hand it back.
 
 Violating the letter of this rule is violating the spirit of it.
 
@@ -210,7 +216,7 @@ session themselves than have the image exist at all.
 - [ ] Card path is `page.evaluate(fillCardFn, card)` or the human's own hands
 - [ ] Named the case: (a) live — summary shown, user said buy it, checkout
       re-verified; or (b) unattended — `stopBefore` explicit, any `ARMED` file
-      predates this session and was not written by you
+      made by the human, or by you because he told you to arm it in session
 - [ ] Known the card's 3DS mode before arming
 - [ ] Cart hold released, or its expiry stated in the report
 - [ ] Screenshots masked or declined
