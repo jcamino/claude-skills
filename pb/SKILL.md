@@ -247,4 +247,5 @@ automated tool" page). Stack Overflow shows a challenge page that passes by itse
 ended, actions). `python -I ~/Code/buy/browserbench/tools/timing_dump.py latest` prints it. Start the daemon with
 `PB_TRACE=1` to also log which requests each long wait was waiting for (`tools/trace_dump.py`) and which calls were
 left out of the wait (`left out:` notes: an answer that came too early will name the call there).
-`PB_HOME=DIR` makes the installed client run the `pb.py` in DIR, to try a development build without installing it.
+`PB_PROXY=socks4://IP:PORT` (or `http://`, `socks5://`) in the environment of `pb start` sends the whole browser
+through that proxy, for geo-fenced sites (Maestranza answers only Spanish IPs). `PB_HOME=DIR` makes the installed client run the `pb.py` in DIR, to try a development build without installing it.

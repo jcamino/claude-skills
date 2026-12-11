@@ -1116,6 +1116,55 @@ def parse_secrets(path):
     return out
 
 
+SECRET_ALIASES = os.path.join(os.path.expanduser("~"), ".pb", "secret_aliases.txt")
+
+
+def alias_files():
+    """[(name, path, section)] from ~/.pb/secret_aliases.txt: 'name | path | section' per line, '#' comments. Lets a
+    card kept in its own file ('Key: value' lines) be typed by name from any session, next to the main secrets file's
+    own sections."""
+    out = []
+    try:
+        with open(SECRET_ALIASES, encoding="utf-8-sig") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|")]
+                if len(parts) == 3 and all(parts):
+                    out.append((parts[0].lower(), os.path.expanduser(parts[1]), parts[2].lower()))
+    except OSError:
+        pass
+    return out
+
+
+def load_secrets(path):
+    """The secrets file plus the aliased sections of other files (alias_files). An alias never replaces a section the
+    main file already has."""
+    data = parse_secrets(path)
+    for name, p, sec in alias_files():
+        if name in data:
+            continue
+        try:
+            d = parse_secrets(p).get(sec)
+        except OSError:
+            d = None
+        if d:
+            data[name] = d
+    return data
+
+
+def secrets_stamp(path):
+    """Changes whenever the secrets file, the alias list or an aliased file changes (for the redaction cache)."""
+    stamps = []
+    for p in [path, SECRET_ALIASES] + [a[1] for a in alias_files()]:
+        try:
+            stamps.append(os.path.getmtime(p))
+        except OSError:
+            stamps.append(None)
+    return tuple(stamps) if stamps[0] is not None else None
+
+
 def host_of(url):
     # (a login in the address, https://user:pw@host/, is not part of the host: read as one, the site's own calls
     # counted as another site's)
@@ -5569,7 +5618,7 @@ class Session:
 
     # ---- secrets
     def secret(self, key):
-        data = parse_secrets(self.secrets_path)
+        data = load_secrets(self.secrets_path)
         sec, _, field = key.partition(".")
         sec = {"card": "card1"}.get(sec.lower(), sec.lower())
         d = data.get(sec)
@@ -5592,7 +5641,7 @@ class Session:
     def card_sections(self):
         """Names of the secrets-file sections that hold a card. Names only: callers print them."""
         try:
-            data = parse_secrets(self.secrets_path)
+            data = load_secrets(self.secrets_path)
         except Exception:
             return []
         return [s for s, d in data.items() if "card" in d or "number" in d]
@@ -6124,7 +6173,7 @@ class Session:
         the screenshot mask. Only the expiry: the number and the code never go into the page."""
         out = []
         try:
-            data = parse_secrets(self.secrets_path)
+            data = load_secrets(self.secrets_path)
         except Exception:
             return out
         for d in data.values():
@@ -6143,12 +6192,12 @@ class Session:
         """Never let card data leave the daemon, whatever produced the text (see Censor). The secrets file is read
         again only when it changes."""
         try:
-            stamp = os.path.getmtime(self.secrets_path)
+            stamp = secrets_stamp(self.secrets_path)
         except OSError:
             stamp = None
         if self._censor is None or self._censor[0] != stamp:
             try:
-                data = parse_secrets(self.secrets_path) if stamp is not None else {}
+                data = load_secrets(self.secrets_path) if stamp is not None else {}
             except Exception:
                 data = {}
             self._censor = (stamp, Censor(data))
@@ -8715,6 +8764,10 @@ async def serve(session, opts):
     if os.environ.get("PB_HAR"):
         # test runs: keep the session's HTTP traffic (bodies inside the zip), written when the browser closes
         extra = {"record_har_path": os.environ["PB_HAR"], "record_har_content": "attach"}
+    if os.environ.get("PB_PROXY"):
+        # a geo-fenced site (one that answers only from Spain, say): PB_PROXY=http://IP:PORT or socks5://IP:PORT in the
+        # environment of `pb start`; the whole browser goes through it until `pb stop`
+        extra["proxy"] = {"server": os.environ["PB_PROXY"]}
     if opts.get("headless"):
         # A headless Chrome comes up 780x580 on an 800x600 screen, and sites answer that with their phone or tablet
         # layout (search box behind an icon, menu behind a hamburger). Headed windows are sized after launch (fit_window),
