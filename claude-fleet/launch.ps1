@@ -7,6 +7,8 @@
 #   powershell -ExecutionPolicy Bypass -File launch.ps1 -Server -Capacity 5   # on-demand server, no per-session windows
 #   powershell -ExecutionPolicy Bypass -File launch.ps1 -Server -Hidden       # same, in a hidden shell
 #   powershell -ExecutionPolicy Bypass -File launch.ps1 -Count 1 -Prompt 'Read brief.md and do what it says.'
+#   powershell -ExecutionPolicy Bypass -File launch.ps1 -Count 1 -Model opus -Effort max   # window sessions only
+#   powershell -ExecutionPolicy Bypass -File launch.ps1 -Resume <session-uuid> -Prefix name -Dir <its folder>   # rc on an existing thread
 #
 # Each session is named "<Prefix>-<n>" in the Remote Control list. Windows
 # stay open (-NoExit) so a crashed session leaves its output readable.
@@ -25,9 +27,17 @@ param(
   [switch]$Server,
   [int]$Capacity = 5,
   [string]$Prompt = '',
-  [switch]$Hidden
+  [switch]$Hidden,
+  [string]$Model = '',
+  [string]$Effort = '',
+  [string]$Resume = '',
+  [switch]$Chrome   # -Server only: pass --chrome so phone-spawned sessions get Claude in Chrome (server default is off)
 )
+if ($Resume -and $Resume -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { throw '-Resume must be a session id (uuid)' }
+if ($Resume) { $Count = 1 }  # one existing conversation, one window; -Dir must be the folder it ran in
 if ($Prompt -match '[\r\n"]') { throw '-Prompt must be one line without double quotes; point it at a file instead' }
+if ($Model -notmatch '^[A-Za-z0-9._\[\]-]*$') { throw '-Model must be a model alias or id' }
+if ($Effort -notmatch '^[a-z]*$') { throw '-Effort must be a level name such as high or max' }
 
 # This script is usually run from INSIDE a Claude Code session (Bash tool), so
 # it inherits that session's identity. Claude Code reads CLAUDE_CODE_CHILD_SESSION
@@ -65,6 +75,7 @@ $stopHint = if ($Hidden) { 'taskkill /PID <pid> /T /F (hidden, no window to clos
 
 if ($Server) {
   $cmd = "claude remote-control --permission-mode $PermissionMode --spawn same-dir --capacity $Capacity"
+  if ($Chrome) { $cmd += ' --chrome' }
   $p = Start-Process powershell -ArgumentList ($shellArgs + @('-Command', $cmd)) -WindowStyle $winStyle -WorkingDirectory $Dir -PassThru
   Write-Host ("started remote-control server ({0} window pid {1}), capacity {2}, in {3}" -f $winStyle.ToLower(), $p.Id, $Capacity, $Dir)
   Write-Host ("Sessions spawn on demand from claude.ai/code. Stop: {0} (never /IM node.exe)." -f $stopHint)
@@ -75,6 +86,9 @@ $launched = @()
 for ($i = 1; $i -le $Count; $i++) {
   $name = "$Prefix-$i"
   $cmd = "claude --remote-control '$name' --permission-mode $PermissionMode"
+  if ($Resume) { $cmd = "claude --resume $Resume --remote-control '$name' --permission-mode $PermissionMode" }
+  if ($Model) { $cmd += " --model '$Model'" }
+  if ($Effort) { $cmd += " --effort $Effort" }
   if ($Prompt) { $cmd += " '" + $Prompt.Replace("'", "''") + "'" }
   $p = Start-Process powershell -ArgumentList ($shellArgs + @('-Command', $cmd)) -WindowStyle $winStyle -WorkingDirectory $Dir -PassThru
   $launched += [pscustomobject]@{ n = $i; name = $name; windowPid = $p.Id }
