@@ -10,6 +10,6 @@
   },
   "dependencies": {
     "imapflow": "^1.0.194",
-    "mailparser": "^3.7.2"
+    "mailparser": "^3.15.15"
   }
 }
